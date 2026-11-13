@@ -21,15 +21,15 @@ export const authOptions: NextAuthOptions = {
   session: {
     strategy: "jwt",
   },
-  httpOptions: {
-    timeout: 15000,
-  },
   providers: [
     ...(googleClientId && googleClientSecret
       ? [
-          GoogleProvider({
-            clientId: googleClientId,
-            clientSecret: googleClientSecret,
+        GoogleProvider({
+          clientId: googleClientId,
+          clientSecret: googleClientSecret,
+          httpOptions: {
+            timeout: 15000,
+          },
           }),
         ]
       : []),
