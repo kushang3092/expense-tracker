@@ -201,7 +201,7 @@ export function DashboardClient() {
     incomeQuery.isLoading ||
     budgetsQuery.isLoading;
 
-  if (status === "loading" || (!token && !showTokenError) || isLoadingData) {
+  if ((!token && !showTokenError) || isLoadingData) {
     return <Loader message="Loading dashboard..." />;
   }
 

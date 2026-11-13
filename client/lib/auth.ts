@@ -21,6 +21,9 @@ export const authOptions: NextAuthOptions = {
   session: {
     strategy: "jwt",
   },
+  httpOptions: {
+    timeout: 15000,
+  },
   providers: [
     ...(googleClientId && googleClientSecret
       ? [
@@ -68,36 +71,35 @@ export const authOptions: NextAuthOptions = {
     }),
   ],
   callbacks: {
-    async jwt({ token, user, account, profile }) {
+    async jwt({ token, user, account }) {
       if (user?.accessToken) {
         token.accessToken = user.accessToken;
         token.userId = user.id;
         token.provider = user.provider;
       }
 
-      if (account?.provider === "google" && profile?.email) {
-        try {
-          const response = await fetch(`${apiUrl}/api/auth/google`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              name: user?.name || profile.name,
-              email: profile.email,
-              avatar: user?.image,
-            }),
-          });
-
-          if (response.ok) {
-            const data = (await response.json()) as BackendAuthResponse;
-            token.accessToken = data.token;
-            token.userId = data.user.id;
-            token.provider = data.user.provider || "google";
-          } else {
-            console.error("Backend Google auth failed with status:", response.status);
-          }
-        } catch (error) {
-          console.error("Failed to connect to backend for Google auth:", error);
+      if (account?.provider === "google") {
+        if (!account.id_token) {
+          throw new Error("Google sign-in did not return an ID token.");
         }
+
+        const response = await fetch(`${apiUrl}/api/auth/google`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            idToken: account.id_token,
+          }),
+        });
+
+        if (!response.ok) {
+          const payload = (await response.json().catch(() => ({}))) as { message?: string };
+          throw new Error(payload.message || "Unable to complete Google sign-in.");
+        }
+
+        const data = (await response.json()) as BackendAuthResponse;
+        token.accessToken = data.token;
+        token.userId = data.user.id;
+        token.provider = data.user.provider || "google";
       }
 
       return token;

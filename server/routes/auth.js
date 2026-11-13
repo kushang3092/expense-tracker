@@ -1,5 +1,6 @@
 const express = require("express")
 const bcrypt = require("bcrypt")
+const { OAuth2Client } = require("google-auth-library")
 
 const User = require("../models/User")
 const { protect } = require("../middleware/auth")
@@ -79,25 +80,69 @@ router.post("/login", async (req, res) => {
 
 router.post("/google", async (req, res) => {
   try {
-    const { name, email, avatar } = req.body
+    const googleClientId = process.env.GOOGLE_CLIENT_ID
 
-    if (!email) {
-      return res.status(400).json({ message: "Email is required for Google sign-in." })
+    if (!googleClientId) {
+      return res.status(503).json({ message: "Google sign-in is not configured." })
     }
 
-    let user = await User.findOne({ email: email.toLowerCase() })
+    const { idToken } = req.body
+
+    if (!idToken || typeof idToken !== "string") {
+      return res.status(400).json({ message: "A Google ID token is required." })
+    }
+
+    let payload
+
+    try {
+      const ticket = await new OAuth2Client(googleClientId).verifyIdToken({
+        idToken,
+        audience: googleClientId,
+      })
+      payload = ticket.getPayload()
+    } catch (error) {
+      return res.status(401).json({ message: "Invalid Google ID token." })
+    }
+
+    if (!payload?.email || payload.email_verified !== true) {
+      return res.status(401).json({ message: "Google account email is not verified." })
+    }
+
+    const email = payload.email.toLowerCase()
+    const name = payload.name || email.split("@")[0]
+    const avatar = payload.picture || null
+    const googleSub = payload.sub
+
+    if (!googleSub) {
+      return res.status(401).json({ message: "Invalid Google ID token." })
+    }
+
+    let user = await User.findOne({
+      $or: [{ googleSub }, { email }],
+    })
+
+    if (user && user.provider === "local") {
+      return res.status(409).json({
+        message: "An account with this email already exists. Sign in with email and password.",
+      })
+    }
+
+    if (user && user.googleSub && user.googleSub !== googleSub) {
+      return res.status(401).json({ message: "Google account does not match this user." })
+    }
 
     if (!user) {
       user = await User.create({
-        name: name || email.split("@")[0],
+        name,
         email,
         provider: "google",
-        avatar: avatar || null,
+        avatar,
+        googleSub,
       })
     } else {
       user.name = name || user.name
       user.avatar = avatar || user.avatar
-      user.provider = "google"
+      user.googleSub = googleSub
       await user.save()
     }
 

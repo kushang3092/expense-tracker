@@ -15,11 +15,31 @@ import {
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL;
 
-export function AuthPanel() {
+function googleSignInErrorMessage(oauthError?: string) {
+  switch (oauthError) {
+    case "OAuthSignin":
+      return "Could not reach Google to start sign-in. Check your internet connection, VPN, or DNS, then try again.";
+    case "OAuthCallback":
+    case "Callback":
+      return "Google sign-in could not be completed. If you already created this account with email and password, sign in that way instead.";
+    case "AccessDenied":
+      return "Google sign-in was cancelled or denied.";
+    case "Configuration":
+      return "Google sign-in is not configured on the server.";
+    case undefined:
+    case "":
+      return "";
+    default:
+      return "Google sign-in failed. Please try again.";
+  }
+}
+
+export function AuthPanel({ oauthError }: { oauthError?: string }) {
   const router = useRouter();
   const { data: session } = useSession();
   const dispatch = useAppDispatch();
   const { mode, loading, error } = useAppSelector((state) => state.authUi);
+  const googleError = googleSignInErrorMessage(oauthError);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -157,6 +177,7 @@ export function AuthPanel() {
         </svg>
         Continue with Google
       </button>
+      {googleError ? <p className="text-sm text-rose-600">{googleError}</p> : null}
     </div>
   );
 }

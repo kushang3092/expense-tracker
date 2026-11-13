@@ -30,6 +30,13 @@ const userSchema = new mongoose.Schema(
       default: null,
       trim: true,
     },
+    googleSub: {
+      type: String,
+      default: null,
+      trim: true,
+      unique: true,
+      sparse: true,
+    },
   },
   {
     timestamps: { createdAt: true, updatedAt: false },

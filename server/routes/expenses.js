@@ -64,7 +64,7 @@ router.delete("/:id", async (req, res) => {
 
   if (!expense) {
     return res.status(404).json({ message: "Expense not found." })
-  }
+}
 
   return res.json({ message: "Expense deleted." })
 })

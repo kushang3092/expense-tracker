@@ -20,8 +20,13 @@ const featureCards = [
   },
 ];
 
-export default async function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
   const session = await getServerSession(authOptions);
+  const { error } = await searchParams;
 
   return (
     <main className="min-h-screen overflow-hidden bg-[radial-gradient(circle_at_top_left,#fef3c7,transparent_22%),radial-gradient(circle_at_top_right,#bfdbfe,transparent_26%),linear-gradient(180deg,#f8fafc_0%,#ecfeff_55%,#f8fafc_100%)] px-3 py-4 sm:px-4 sm:py-6 md:px-8 md:py-8">
@@ -89,7 +94,7 @@ export default async function Home() {
           </div>
 
           <div id="auth" className="min-w-0 order-1 lg:order-2">
-            <AuthPanel />
+            <AuthPanel oauthError={error} />
           </div>
         </section>
 
